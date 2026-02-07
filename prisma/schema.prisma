@@ -1,0 +1,127 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id         String   @id @default(cuid())
+  openid     String   @unique
+  unionid    String?
+  sessionKey String?
+  nickname   String?
+  avatar     String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  createdFamilies Family[]       @relation("FamilyCreator")
+  trophyUnlocks   TrophyUnlock[]
+}
+
+model Family {
+  id        String   @id @default(cuid())
+  name      String
+  houseType String // new_rough | second_hand | refined | partial
+  area      Int
+  budget    Int?
+  creatorId String
+  members   Json // [{ userId, nickname?, avatar?, isAdmin, joinedAt? }]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  creator       User           @relation("FamilyCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  taskProgress  TaskProgress[]
+  todoPackages  TodoPackage[]
+  trophyUnlocks TrophyUnlock[]
+}
+
+model Stage {
+  id        String   @id @default(cuid())
+  title     String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tasks    Task[]
+  trophies Trophy[]
+}
+
+model Task {
+  id          String   @id @default(cuid())
+  taskId      String   @unique // 业务 ID 如 "1-1"
+  stageId     String
+  title       String
+  taskProps   Json?
+  sortOrder   Int      @default(0)
+  showLink    Boolean? @default(false)
+  contentList Json?
+  mediaConfig Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  stage        Stage          @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  taskProgress TaskProgress[]
+}
+
+model TaskProgress {
+  id                 String    @id @default(cuid())
+  familyId           String
+  taskId             String // 小关卡 taskId 如 "1-1"
+  completedByUserIds Json     @default("[]") // 完成人 userId 数组，家庭内多人可完成
+  taskOutput         Json?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  family Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  task   Task   @relation(fields: [taskId], references: [taskId])
+
+  @@unique([familyId, taskId])
+}
+
+model TodoPackage {
+  id        String   @id @default(cuid())
+  familyId  String
+  taskId    String   // 小关卡 taskId 如 "1-1"
+  title     String?
+  groups    Json     @default("[]") // TodoGroup[]，含 items（含 images/note/completedAt/completedBy）
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  family Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
+  @@unique([familyId, taskId])
+}
+
+model Trophy {
+  id         String   @id @default(cuid())
+  stageId    String
+  type       String // BASIC | PREMIUM
+  name       String
+  fileUrl    String
+  fileFormat String
+  sortOrder  Int?     @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  stage         Stage          @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  trophyUnlocks TrophyUnlock[]
+}
+
+model TrophyUnlock {
+  id               String   @id @default(cuid())
+  familyId         String
+  trophyId         String
+  unlockType       String // AD | PAY
+  unlockedByUserId String
+  unlockedAt       DateTime @default(now())
+  createdAt        DateTime @default(now())
+
+  family Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  trophy Trophy @relation(fields: [trophyId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [unlockedByUserId], references: [id])
+
+  @@unique([familyId, trophyId])
+}
